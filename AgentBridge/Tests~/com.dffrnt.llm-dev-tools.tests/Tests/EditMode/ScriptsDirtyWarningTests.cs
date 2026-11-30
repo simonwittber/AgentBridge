@@ -37,6 +37,7 @@ namespace LLMDevTools.Tests
         [TestCase("refresh")]
         [TestCase("execute_script")]
         [TestCase("run_editor_tests")]
+        [TestCase("test_status")]
         [TestCase("status")]
         [TestCase("list_commands")]
         [TestCase("console_logs")]
@@ -50,6 +51,7 @@ namespace LLMDevTools.Tests
         }
 
         [TestCase("compile")]
+        [TestCase("test_status")]
         [TestCase("refresh")]
         [TestCase("status")]
         [TestCase("list_commands")]

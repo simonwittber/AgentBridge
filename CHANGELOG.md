@@ -5,8 +5,10 @@
 ### Changed
 - `screenshot` no longer accepts a `path` argument, because Unity refuses to write outside certain folders. Each capture is saved to a unique file under `Temp/agent/screenshots/`, and the absolute path is returned in the response. Passing `path` returns an error.
 - `screenshot` now replies only after the PNG has been written, in play mode as well as edit mode, and the response includes `width` and `height`. The `screenshot_ready` notification was removed. Capturing while play mode is paused returns an error, and leaving play mode before the capture runs also returns an error.
+- `run_editor_tests` and `run_playmode_tests` now wait at most 90s. If the run is still going they reply with status `running` and a `run_id` instead of timing out at the caller's 120s limit. The run keeps going in the editor. Only one run is active at a time: starting another while one is going replies `busy` with the current progress and starts nothing. Replies now include `run_id`, `expected` (tests the run announced) and `total` (tests finished). A run that finishes a different number of tests than expected replies `incomplete`, so a wrong count is no longer reported as `ok`.
 
 ### Added
+- `test_status` command: waits up to 90s for the current test run and returns its progress or final result. Use it after a test run replies `running`. It is exempt from auto-compile and auto-refresh so it cannot interrupt the run.
 - `addToProject.ps1`: copies the package into a Unity project's `Packages` folder as an embedded package (re-running resyncs a stale copy), and adds the copy to `.git/info/exclude` so it is never committed.
 
 ### Fixed

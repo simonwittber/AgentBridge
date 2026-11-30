@@ -79,7 +79,7 @@ namespace LLMDevTools
 
         private static readonly HashSet<string> _noCompileBlockCmds = new()
         {
-            "compile", "refresh", "execute_script", "run_editor_tests", "run_playmode_tests",
+            "compile", "refresh", "execute_script", "run_editor_tests", "run_playmode_tests", "test_status",
             "status", "list_commands", "console_logs",
             "profiler_get_samples", "profiler_start", "profiler_stop", "profiler_clear",
             "asset_write_text", "asset_create", "asset_delete", "asset_move", "asset_copy", "asset_set",
@@ -87,7 +87,7 @@ namespace LLMDevTools
 
         private static readonly HashSet<string> _noRefreshBlockCmds = new()
         {
-            "compile", "refresh",
+            "compile", "refresh", "test_status",
             "status", "list_commands", "console_logs",
             "profiler_get_samples", "profiler_start", "profiler_stop", "profiler_clear",
             "asset_write_text", "asset_create", "asset_delete", "asset_move", "asset_copy", "asset_set",
