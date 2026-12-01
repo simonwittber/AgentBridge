@@ -44,8 +44,11 @@ File existence is the only state. There are no position pointers and no rotation
 Request files stay on disk during a domain reload.
 Before the reload, `AgentBridge` deletes any stale response for the pending command to prevent mismatched results.
 After the reload, all `IAgentCommand` classes re-register automatically.
-`EditorApplication.delayCall` fires `ReplayPending()`, which re-dispatches any surviving request.
-The `delayCall` (not a direct call in the static constructor) makes sure all handlers from other assemblies are registered before replay.
+The bridge starts idle, so the normal poll in `OnUpdate` re-dispatches any surviving request.
+Polling only while idle means a request is never dispatched twice.
+
+`AgentBridge` and its other startup classes do nothing inside asset import workers (`AssetDatabase.IsAssetImportWorkerProcess()`).
+Import workers are batch-mode Unity processes on the same project, so they would otherwise write to the same bridge files.
 
 ## Command registration
 

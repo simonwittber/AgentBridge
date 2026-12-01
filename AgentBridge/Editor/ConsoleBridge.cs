@@ -21,6 +21,7 @@ namespace LLMDevTools
 
         static ConsoleBridge()
         {
+            if (AssetDatabase.IsAssetImportWorkerProcess()) return;
             Application.logMessageReceived += (_, _, type) =>
             {
                 if (type == LogType.Error || type == LogType.Exception)

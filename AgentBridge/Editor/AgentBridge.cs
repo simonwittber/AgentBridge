@@ -200,6 +200,9 @@ namespace LLMDevTools
 
         static AgentBridge()
         {
+            // Import workers are batch-mode Unity processes on the same project; they must not touch the bridge files.
+            if (AssetDatabase.IsAssetImportWorkerProcess()) return;
+
             _startTime = EditorApplication.timeSinceStartup;
 
             foreach (var type in TypeCache.GetTypesDerivedFrom<IAgentCommand>())
@@ -225,7 +228,6 @@ namespace LLMDevTools
                 ["_ts"]     = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             });
 
-            // Register callbacks before replaying so async completions are caught.
             AssemblyReloadEvents.beforeAssemblyReload       += OnBeforeReload;
             CompilationPipeline.compilationStarted          += OnCompilationStarted;
             CompilationPipeline.assemblyCompilationFinished += OnAssemblyCompilationFinished;
@@ -239,26 +241,8 @@ namespace LLMDevTools
 
             WriteSession();
 
-            EditorApplication.delayCall += ReplayPending;
-
             SetupAssetWatcher();
             AppDomain.CurrentDomain.DomainUnload += (_, __) => { _assetWatcher?.Dispose(); };
-        }
-
-        private static void ReplayPending()
-        {
-            try
-            {
-                var files = Directory.GetFiles(RequestsDir, "*.json");
-                if (files.Length == 0) return;
-                Array.Sort(files);
-                var file = files[0];
-                var line = File.ReadAllText(file).Trim();
-                var req  = JsonUtility.FromJson<Request>(line);
-                if (!string.IsNullOrEmpty(req?.uid) && !string.IsNullOrEmpty(req?.cmd))
-                    Dispatch(req.uid, req.cmd, req.agent_id, line, file);
-            }
-            catch { }
         }
 
         // ── Callbacks ─────────────────────────────────────────────────────────

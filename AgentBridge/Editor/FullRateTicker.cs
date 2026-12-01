@@ -13,6 +13,8 @@ namespace LLMDevTools
     {
         static FullRateTicker()
         {
+            if (AssetDatabase.IsAssetImportWorkerProcess()) return;
+
             var signalTick = (EditorApplication.CallbackFunction)typeof(EditorApplication)
                 .GetMethod("SignalTick", BindingFlags.Static | BindingFlags.NonPublic, null, Type.EmptyTypes, null)
                 ?.CreateDelegate(typeof(EditorApplication.CallbackFunction));

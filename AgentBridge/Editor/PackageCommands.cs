@@ -19,6 +19,7 @@ namespace LLMDevTools
 
         static PackageCommands()
         {
+            if (AssetDatabase.IsAssetImportWorkerProcess()) return;
             EditorApplication.update += OnUpdate;
         }
 
