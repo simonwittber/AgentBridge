@@ -10,6 +10,9 @@ namespace LLMDevTools
 {
     // Counts how often each command is called, per project, to help find unused commands.
     // Every known command is listed, so unused ones show up with a count of 0.
+#if UNITY_6000_7_OR_NEWER
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class ToolCounts
     {
         internal const string CountsPath = "UserSettings/AgentBridge/tool_counts.json";

@@ -167,7 +167,7 @@ namespace LLMDevTools
 
         // Wraps AssemblyLoadContext via reflection so the asmdef needs no extra reference.
         // Falls back to Assembly.Load if the type is unavailable.
-#if UNITY_7000_0_OR_NEWER
+#if UNITY_6000_7_OR_NEWER
         [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 #endif
         internal static class CollectibleLoader

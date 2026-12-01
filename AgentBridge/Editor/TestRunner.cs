@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace LLMDevTools
 {
-#if UNITY_7000_0_OR_NEWER
+#if UNITY_6000_7_OR_NEWER
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 #endif
     internal static class TestRunner
@@ -30,7 +30,6 @@ namespace LLMDevTools
             public string    Description => "Run Unity edit-mode tests. " + RunDescription;
             public ArgSpec[] Args        => new[]
             {
-                new ArgSpec("filter",   "string", "", "Exact full test name"),
                 new ArgSpec("group",    "string", "", "Suite or namespace prefix"),
                 new ArgSpec("assembly", "string", "", ""),
             };
@@ -45,7 +44,6 @@ namespace LLMDevTools
             public string    Description => "Run Unity play-mode tests. " + RunDescription;
             public ArgSpec[] Args        => new[]
             {
-                new ArgSpec("filter",   "string", "", "Exact full test name"),
                 new ArgSpec("group",    "string", "", "Suite or namespace prefix"),
                 new ArgSpec("assembly", "string", "", ""),
             };
@@ -111,32 +109,44 @@ namespace LLMDevTools
         }
 
         /// <summary>
-        /// Leaves play mode and runs the action once the editor is back in edit mode.
+        /// Leaves play mode and runs the action on the first editor update after play mode has fully ended.
         ///
-        /// Answers the caller itself if a domain reload interrupts the wait, because a command that never replies is the failure this
-        /// whole path exists to avoid.
+        /// Checks the play mode state every update rather than waiting for playModeStateChanged and delayCall.
+        /// A request that arrives while play mode is already exiting can miss the event, and an unfocused editor may never run delayCall.
+        /// Answers the caller itself on a domain reload or after <see cref="WaitSeconds"/>, because a command that never replies blocks the bridge.
         /// </summary>
         private static void LeavePlayModeThen(string uid, string cmd, TestRun testRun, Action run)
         {
-            EditorApplication.playModeStateChanged += OnStateChanged;
-            AssemblyReloadEvents.beforeAssemblyReload += OnReload;
+            var deadline = EditorApplication.timeSinceStartup + WaitSeconds;
 
-            EditorApplication.ExitPlaymode();
+            AgentBridge.LogMarker("test_run_waiting_for_edit_mode");
+
+            // Calling this while play mode is already exiting could disturb that exit.
+            if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
+
+            EditorApplication.update += Tick;
+            AssemblyReloadEvents.beforeAssemblyReload += OnReload;
 
             void Detach()
             {
-                EditorApplication.playModeStateChanged -= OnStateChanged;
+                EditorApplication.update -= Tick;
                 AssemblyReloadEvents.beforeAssemblyReload -= OnReload;
             }
 
-            void OnStateChanged(PlayModeStateChange change)
+            void Tick()
             {
-                if (change != PlayModeStateChange.EnteredEditMode) return;
+                if (!EditorApplication.isPlayingOrWillChangePlaymode)
+                {
+                    Detach();
+                    run();
+                    return;
+                }
+
+                if (EditorApplication.timeSinceStartup < deadline) return;
 
                 Detach();
-
-                // One tick later, so the editor has finished tearing play mode down before the run starts.
-                EditorApplication.delayCall += () => run();
+                testRun.Interrupt("Play mode did not end within 90s, so the tests did not run. Try again.");
+                AgentBridge.Respond(testRun.ToJson(uid, cmd));
             }
 
             void OnReload()
@@ -150,6 +160,8 @@ namespace LLMDevTools
         /// <summary>Saves dirty scenes and starts the run. Only ever called in edit mode, which is what makes saving the scenes safe.</summary>
         private static void StartRun(string uid, string cmd, TestMode mode, Params p, TestRun run)
         {
+            AgentBridge.LogMarker("test_run_starting");
+
             for (int i = 0; i < EditorSceneManager.sceneCount; i++)
             {
                 var s = EditorSceneManager.GetSceneAt(i);
@@ -162,7 +174,6 @@ namespace LLMDevTools
             api.RegisterCallbacks(listener);
 
             var filter = new Filter { testMode = mode };
-            if (!string.IsNullOrEmpty(p.filter))   filter.testNames     = new[] { p.filter };
             if (!string.IsNullOrEmpty(p.group))    filter.groupNames    = new[] { p.group };
             if (!string.IsNullOrEmpty(p.assembly)) filter.assemblyNames = new[] { p.assembly };
 
@@ -214,7 +225,6 @@ namespace LLMDevTools
         [Serializable]
         private class Params
         {
-            public string filter   = "";
             public string group    = "";
             public string assembly = "";
         }

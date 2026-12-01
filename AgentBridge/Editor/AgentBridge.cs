@@ -32,7 +32,7 @@ namespace LLMDevTools
     }
 
     [InitializeOnLoad]
-#if UNITY_7000_0_OR_NEWER
+#if UNITY_6000_7_OR_NEWER
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
 #endif
     public static class AgentBridge
@@ -539,6 +539,12 @@ namespace LLMDevTools
             }
             catch { return resp; }
         }
+
+        internal static void LogMarker(string marker) => AppendLog(new JsonObject
+        {
+            ["_marker"] = marker,
+            ["_ts"]     = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        });
 
         private static void AppendLog(JsonObject entry)
         {

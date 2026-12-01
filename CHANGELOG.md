@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- `run_editor_tests` and `run_playmode_tests` no longer accept a `filter` argument, because agents confused it with `group`. Use `group` (suite or namespace prefix) or `assembly` instead.
 - `screenshot` no longer accepts a `path` argument, because Unity refuses to write outside certain folders. Each capture is saved to a unique file under `Temp/agent/screenshots/`, and the absolute path is returned in the response. Passing `path` returns an error.
 - `screenshot` now replies only after the PNG has been written, in play mode as well as edit mode, and the response includes `width` and `height`. The `screenshot_ready` notification was removed. Capturing while play mode is paused returns an error, and leaving play mode before the capture runs also returns an error.
 - `run_editor_tests` and `run_playmode_tests` now wait at most 90s. If the run is still going they reply with status `running` and a `run_id` instead of timing out at the caller's 120s limit. The run keeps going in the editor. Only one run is active at a time: starting another while one is going replies `busy` with the current progress and starts nothing. Replies now include `run_id`, `expected` (tests the run announced) and `total` (tests finished). A run that finishes a different number of tests than expected replies `incomplete`, so a wrong count is no longer reported as `ok`.
@@ -12,8 +13,10 @@
 - `addToProject.ps1`: copies the package into a Unity project's `Packages` folder as an embedded package (re-running resyncs a stale copy), and adds the copy to `.git/info/exclude` so it is never committed.
 
 ### Fixed
+- Commands and test runs no longer slow down or stall when the Unity Editor window is not focused. AgentBridge calls Unity's internal `EditorApplication.SignalTick` every editor update (found by reflection, skipped if this Unity version lacks it), so the editor always ticks at full rate.
+- A test run requested while play mode was already exiting could wait forever and leave the bridge stuck `busy`, so every later command queued behind it. The run now starts on the first editor update after play mode has fully ended, `ExitPlaymode` is only called while actually playing, and if play mode has not ended within 90s the run replies `interrupted`. The log records `test_run_waiting_for_edit_mode` and `test_run_starting` markers.
 - `execute_script` now works in Unity 7000.x as well as 6000.x. Unity 7000 moved `dotnet` from `Data/NetCoreRuntime` to `Data/DotNetSdk`, so `FindDotnet()` checks both folders. Unity 7000 also loads engine and project assemblies into its own load context, so the script's collectible load context now resolves missing references to the already-loaded assembly of the same name.
-- Unity 7000.x no longer reports UAL0010/UAL0013 warnings for AgentBridge's static fields. The affected classes carry `[NoAutoStaticsCleanup]` behind `#if UNITY_7000_0_OR_NEWER`, which keeps their current behaviour.
+- Unity 6000.7 and 7000.x no longer report UAL0010/UAL0013 warnings for AgentBridge's static fields. The affected classes carry `[NoAutoStaticsCleanup]` behind `#if UNITY_6000_7_OR_NEWER`, which keeps their current behaviour.
 - Notifications now carry a human-readable `message` field. Previously they shipped only a structured `data` payload, so MCP clients that surface `notifications/message` as conversation content could emit an empty content block, which Anthropic rejects and LiteLLM masks as `[System: Empty message content sanitised to satisfy protocol]`. `AgentBridge.Notify` (C#) synthesises the message from the notification type and key data fields, and the Go notification watcher lifts it to the top level with a fallback for older payloads.
 
 ## [0.5.1] - 2026-09-10
