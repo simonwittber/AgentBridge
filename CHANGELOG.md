@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-01
+
 ### Changed
 - `run_editor_tests` and `run_playmode_tests` no longer accept a `filter` argument, because agents confused it with `group`. Use `group` (suite or namespace prefix) or `assembly` instead.
 - `screenshot` no longer accepts a `path` argument, because Unity refuses to write outside certain folders. Each capture is saved to a unique file under `Temp/agent/screenshots/`, and the absolute path is returned in the response. Passing `path` returns an error.
@@ -15,6 +17,8 @@
 ### Fixed
 - Commands and test runs no longer slow down or stall when the Unity Editor window is not focused. AgentBridge calls Unity's internal `EditorApplication.SignalTick` every editor update (found by reflection, skipped if this Unity version lacks it), so the editor always ticks at full rate.
 - A test run requested while play mode was already exiting could wait forever and leave the bridge stuck `busy`, so every later command queued behind it. The run now starts on the first editor update after play mode has fully ended, `ExitPlaymode` is only called while actually playing, and if play mode has not ended within 90s the run replies `interrupted`. The log records `test_run_waiting_for_edit_mode` and `test_run_starting` markers.
+- A request in progress during a domain reload could be dispatched twice after the reload, once by the normal poll and once by a delayed replay. A test run then answered its own request with `busy`, and the real result was lost. The delayed replay was removed, and the poll replays the request once.
+- AgentBridge no longer runs inside Unity's asset import worker processes. They loaded it too, logged duplicate reload markers, and could overwrite `session.json` or remove the editor's project registration.
 - `execute_script` now works in Unity 7000.x as well as 6000.x. Unity 7000 moved `dotnet` from `Data/NetCoreRuntime` to `Data/DotNetSdk`, so `FindDotnet()` checks both folders. Unity 7000 also loads engine and project assemblies into its own load context, so the script's collectible load context now resolves missing references to the already-loaded assembly of the same name.
 - Unity 6000.7 and 7000.x no longer report UAL0010/UAL0013 warnings for AgentBridge's static fields. The affected classes carry `[NoAutoStaticsCleanup]` behind `#if UNITY_6000_7_OR_NEWER`, which keeps their current behaviour.
 - Notifications now carry a human-readable `message` field. Previously they shipped only a structured `data` payload, so MCP clients that surface `notifications/message` as conversation content could emit an empty content block, which Anthropic rejects and LiteLLM masks as `[System: Empty message content sanitised to satisfy protocol]`. `AgentBridge.Notify` (C#) synthesises the message from the notification type and key data fields, and the Go notification watcher lifts it to the top level with a fallback for older payloads.
@@ -126,6 +130,9 @@
 - Tags and layers: `tags_layers`, `tag_add`, `layer_add`
 - Build: `build`
 
+[Unreleased]: https://github.com/simonwittber/AgentBridge/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/simonwittber/AgentBridge/compare/v0.5.1...v0.6.0
+[0.5.1]: https://github.com/simonwittber/AgentBridge/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/simonwittber/AgentBridge/compare/v0.3.1...v0.5.0
 [0.3.1]: https://github.com/simonwittber/AgentBridge/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/simonwittber/AgentBridge/compare/v0.2.0...v0.3.0
