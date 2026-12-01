@@ -72,7 +72,7 @@ namespace LLMDevTools
 
             var resp = AgentBridge.MakeResponse(uid, cmd, Outcome ?? Running);
             resp["run_id"]          = RunId;
-            resp["expected"]        = Expected;
+            if (Expected > 0) resp["expected"] = Expected;
             resp["passed"]          = Passed;
             resp["failed"]          = Failed;
             resp["skipped"]         = Skipped;

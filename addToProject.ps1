@@ -4,7 +4,7 @@ Copies the AgentBridge package into a Unity project's Packages folder without co
 
 .DESCRIPTION
 Copies this repo's package folder to <project>/Packages/<package name> and keeps it
-up to date on each run (a mirror). Unity loads it as an embedded package, so
+up to date on each run (a mirror). The Example~ project is not copied. Unity loads it as an embedded package, so
 manifest.json is not touched. The copy path is added to the repo's .git/info/exclude,
 which is a local-only ignore list.
 If a previous version of this script left a symbolic link or junction at the target
@@ -57,7 +57,10 @@ if (Test-Path $targetPath) {
 if (-not (Test-Path $targetPath)) {
     New-Item -ItemType Directory -Path $targetPath | Out-Null
 }
-Copy-Item -Path (Join-Path $packageSource '*') -Destination $targetPath -Recurse
+# The example project is a whole Unity project of its own, so it stays out of the copy.
+Get-ChildItem -Path $packageSource -Force |
+    Where-Object Name -ne 'Example~' |
+    Copy-Item -Destination $targetPath -Recurse
 Write-Host "Copied package to: $targetPath"
 
 # Find the repo that owns the project; the project may sit in a subfolder of the repo, or in a worktree.

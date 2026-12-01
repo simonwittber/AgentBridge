@@ -143,9 +143,19 @@ func TestMCP_ExecuteScript_FiresScriptCompletedNotification(t *testing.T) {
 	c := shared
 	c.drainNotifications()
 
-	done := make(chan map[string]any, 1)
+	// A late notification from an earlier test's script can still arrive after the drain, so skip any with another return value.
+	done := make(chan struct{})
 	go func() {
-		done <- c.waitTypedNotification(t, "script_completed", 30*time.Second)
+		defer close(done)
+		for {
+			n := c.waitTypedNotification(t, "script_completed", 30*time.Second)
+			params, _ := n["params"].(map[string]any)
+			data, _ := params["data"].(map[string]any)
+			inner, _ := data["data"].(map[string]any)
+			if rv, _ := inner["returnValue"].(string); rv == "done" {
+				return
+			}
+		}
 	}()
 
 	p := c.invokeCmd(t, "execute_script", map[string]any{
@@ -156,18 +166,9 @@ func TestMCP_ExecuteScript_FiresScriptCompletedNotification(t *testing.T) {
 	}
 
 	select {
-	case n := <-done:
-		params, _ := n["params"].(map[string]any)
-		data, _ := params["data"].(map[string]any)
-		if data["type"] != "script_completed" {
-			t.Errorf("unexpected notification type: %v", data["type"])
-		}
-		inner, _ := data["data"].(map[string]any)
-		if rv, _ := inner["returnValue"].(string); rv != "done" {
-			t.Errorf("expected returnValue 'done', got %q", rv)
-		}
+	case <-done:
 	case <-time.After(5 * time.Second):
-		t.Error("script_completed notification did not arrive")
+		t.Error("script_completed notification with returnValue 'done' did not arrive")
 	}
 }
 

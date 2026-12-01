@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `run_editor_tests` and `run_playmode_tests` now compile changed scripts before the run starts, so tests no longer run against old code.
+- Commands that compile changed scripts first now also refresh the asset database before they run. This catches script edits in local and embedded packages, not just `Assets/`. A refresh with no changes takes about 50 to 70 ms.
+
+- `run_editor_tests` and `run_playmode_tests` with a `group` or `assembly` filter no longer report `incomplete`. The expected count covered every test, not just the filtered ones, so filtered runs now skip that check and leave out `expected`.
+
+### Removed
+
+- The `Assets/` file watcher and the automatic compile 10 seconds after a script edit. The refresh before each command replaces both.
+- The automatic refresh before commands when the watcher saw asset changes, and its `refresh_started` and `refresh_finished` notifications. The `refresh` command still sends both.
+
 ## [0.6.0] - 2026-12-01
 
 ### Changed

@@ -19,7 +19,8 @@ namespace LLMDevTools
 
         private const string RunDescription = "Waits up to 90s. If the run is still going the status is 'running' and a run_id is returned: " +
                                               "call test_status to keep waiting, never re-run. " +
-                                              "A status of 'incomplete' means fewer tests finished than expected, so do not trust the counts.";
+                                              "A status of 'incomplete' means fewer tests finished than expected, so do not trust the counts. " +
+                                              "Only unfiltered runs are checked this way.";
 
         // The latest run. Only one run is active at a time.
         private static TestRun _current;
@@ -170,12 +171,13 @@ namespace LLMDevTools
             }
 
             var api      = ScriptableObject.CreateInstance<TestRunnerApi>();
-            var listener = new Listener(run, api);
-            api.RegisterCallbacks(listener);
-
             var filter = new Filter { testMode = mode };
             if (!string.IsNullOrEmpty(p.group))    filter.groupNames    = new[] { p.group };
             if (!string.IsNullOrEmpty(p.assembly)) filter.assemblyNames = new[] { p.assembly };
+
+            bool filtered = filter.groupNames != null || filter.assemblyNames != null;
+            var listener = new Listener(run, api, countExpected: !filtered);
+            api.RegisterCallbacks(listener);
 
             try
             {
@@ -239,11 +241,13 @@ namespace LLMDevTools
         {
             private readonly TestRun       _run;
             private readonly TestRunnerApi _api;
+            private readonly bool          _countExpected;
 
-            public Listener(TestRun run, TestRunnerApi api)
+            public Listener(TestRun run, TestRunnerApi api, bool countExpected)
             {
-                _run = run;
-                _api = api;
+                _run           = run;
+                _api           = api;
+                _countExpected = countExpected;
                 AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
             }
 
@@ -260,7 +264,11 @@ namespace LLMDevTools
                 Dispose();
             }
 
-            public void RunStarted(ITestAdaptor tests) => _run.Expected = tests.TestCaseCount;
+            // The test tree always holds every test, even when a filter selects only some of them.
+            public void RunStarted(ITestAdaptor tests)
+            {
+                if (_countExpected) _run.Expected = tests.TestCaseCount;
+            }
             public void TestStarted(ITestAdaptor test) { }
 
             public void TestFinished(ITestResultAdaptor result)

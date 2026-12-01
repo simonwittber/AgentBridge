@@ -9,7 +9,6 @@ namespace LLMDevTools.Tests
         public void TearDown()
         {
             AgentBridge.ClearScriptsDirty();
-            AgentBridge.ClearRefreshNeeded();
         }
 
         [Test]
@@ -36,7 +35,6 @@ namespace LLMDevTools.Tests
         [TestCase("compile")]
         [TestCase("refresh")]
         [TestCase("execute_script")]
-        [TestCase("run_editor_tests")]
         [TestCase("test_status")]
         [TestCase("status")]
         [TestCase("list_commands")]
@@ -50,36 +48,16 @@ namespace LLMDevTools.Tests
             Assert.That(AgentBridge.CheckBlocked(cmd), Is.Null, $"'{cmd}' should be exempt from auto-compile");
         }
 
-        [TestCase("compile")]
-        [TestCase("test_status")]
-        [TestCase("refresh")]
-        [TestCase("status")]
-        [TestCase("list_commands")]
-        [TestCase("asset_write_text")]
-        [TestCase("asset_create")]
-        public void NoAutoFix_WhenRefreshNeeded_ForExemptCommands(string cmd)
-        {
-            AgentBridge.MarkRefreshNeeded();
-            Assert.That(AgentBridge.CheckBlocked(cmd), Is.Null, $"'{cmd}' should be exempt from auto-refresh");
-        }
-
         [TestCase("object_create")]
         [TestCase("component_get")]
         [TestCase("hierarchy")]
         [TestCase("scene_info")]
+        [TestCase("run_editor_tests")]
+        [TestCase("run_playmode_tests")]
         public void NeedsAutoCompile_WhenScriptsDirty_ForNonExemptCommands(string cmd)
         {
             AgentBridge.MarkScriptsDirty();
             Assert.That(AgentBridge.CheckBlocked(cmd), Is.Not.Null.And.Not.Empty, $"'{cmd}' should trigger auto-compile when scripts are dirty");
-        }
-
-        [TestCase("object_create")]
-        [TestCase("hierarchy")]
-        [TestCase("scene_info")]
-        public void NeedsAutoRefresh_WhenRefreshNeeded_ForNonExemptCommands(string cmd)
-        {
-            AgentBridge.MarkRefreshNeeded();
-            Assert.That(AgentBridge.CheckBlocked(cmd), Is.Not.Null.And.Not.Empty, $"'{cmd}' should trigger auto-refresh when assets are dirty");
         }
     }
 }

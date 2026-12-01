@@ -46,7 +46,6 @@ namespace LLMDevTools
         internal const string LogPath          = "Temp/agent/log";
         private const double PollInterval      = 0.25;
         private const double Heartbeat         = 5.0;
-        private const double AutoCompileDelay  = 10.0;
 
         private static readonly long   _sessionId = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         private static readonly double _startTime;
@@ -65,29 +64,16 @@ namespace LLMDevTools
         private static readonly ConcurrentQueue<MainThreadItem>   _mainThreadQueue = new();
         private static readonly int                               _mainThreadId    = System.Threading.Thread.CurrentThread.ManagedThreadId;
         private static int               _compileErrorCount;
-        private static volatile bool     _scriptsDirty;
-        private static volatile bool     _refreshNeeded;
-        private static bool              _wasUpdating;
-        private static FileSystemWatcher _assetWatcher;
-        private static double            _lastScriptWrite = double.MinValue;
+        private static bool              _scriptsDirty;
         private static string            _registrationPath;
+        private static string            _refreshedUid;
 
-        internal static void MarkScriptsDirty()   => _scriptsDirty  = true;
-        internal static void ClearScriptsDirty()  => _scriptsDirty  = false;
-        internal static void MarkRefreshNeeded()  => _refreshNeeded = true;
-        internal static void ClearRefreshNeeded() => _refreshNeeded = false;
+        internal static void MarkScriptsDirty()  => _scriptsDirty = true;
+        internal static void ClearScriptsDirty() => _scriptsDirty = false;
 
         private static readonly HashSet<string> _noCompileBlockCmds = new()
         {
-            "compile", "refresh", "execute_script", "run_editor_tests", "run_playmode_tests", "test_status",
-            "status", "list_commands", "console_logs",
-            "profiler_get_samples", "profiler_start", "profiler_stop", "profiler_clear",
-            "asset_write_text", "asset_create", "asset_delete", "asset_move", "asset_copy", "asset_set",
-        };
-
-        private static readonly HashSet<string> _noRefreshBlockCmds = new()
-        {
-            "compile", "refresh", "test_status",
+            "compile", "refresh", "execute_script", "test_status",
             "status", "list_commands", "console_logs",
             "profiler_get_samples", "profiler_start", "profiler_stop", "profiler_clear",
             "asset_write_text", "asset_create", "asset_delete", "asset_move", "asset_copy", "asset_set",
@@ -97,8 +83,6 @@ namespace LLMDevTools
         {
             if (_scriptsDirty && !_noCompileBlockCmds.Contains(cmd))
                 return "Scripts have changed and need recompilation. Call 'compile' before running other commands.";
-            if (_refreshNeeded && !_noRefreshBlockCmds.Contains(cmd))
-                return "Assets have changed and need reimport. Call 'refresh' before running other commands.";
             return null;
         }
 
@@ -240,9 +224,6 @@ namespace LLMDevTools
             EditorApplication.quitting += DeleteGlobalRegistration;
 
             WriteSession();
-
-            SetupAssetWatcher();
-            AppDomain.CurrentDomain.DomainUnload += (_, __) => { _assetWatcher?.Dispose(); };
         }
 
         // ── Callbacks ─────────────────────────────────────────────────────────
@@ -311,7 +292,6 @@ namespace LLMDevTools
         {
             if (_pendingCmd == "compile")
             {
-                _refreshNeeded = false;
                 var errors   = new JsonArray();
                 var warnings = new JsonArray();
                 foreach (var m in _compileMessages)
@@ -366,35 +346,16 @@ namespace LLMDevTools
             if (now < _nextPoll) return;
             _nextPoll = now + PollInterval;
 
-            bool isUpdating = EditorApplication.isUpdating;
-            if (_wasUpdating && !isUpdating) _refreshNeeded = false;
-            _wasUpdating = isUpdating;
-
             if (_state == State.Idle)
                 ReadNext();
 
-            if (_scriptsDirty && !EditorApplication.isCompiling && _state == State.Idle
-                && (now - _lastScriptWrite) >= AutoCompileDelay)
-            {
-                _state        = State.AwaitCompile;
-                _scriptsDirty = false;
-                _compileMessages.Clear();
-                AssetDatabase.Refresh();
-                CompilationPipeline.RequestScriptCompilation();
-            }
-
-            if (_state == State.AwaitRefresh && !EditorApplication.isUpdating)
-            {
-                _refreshNeeded = false;
-                _state         = State.Idle;
-                Notify("refresh_finished", new JsonObject());
-            }
+            if (_state == State.AwaitRefresh && !EditorApplication.isUpdating && !EditorApplication.isCompiling)
+                _state = State.Idle;
 
             if (_state == State.Busy && _pendingCmd == "refresh")
             {
                 if (!EditorApplication.isUpdating)
                 {
-                    _refreshNeeded = false;
                     Notify("refresh_finished", new JsonObject());
                     Respond(MakeResponse(_pendingUid, "refresh", "ok"));
                 }
@@ -448,11 +409,11 @@ namespace LLMDevTools
                 CompilationPipeline.RequestScriptCompilation();
                 return; // request file stays on disk; ReadNext replays after compile
             }
-            if (_refreshNeeded && !_noRefreshBlockCmds.Contains(cmd))
+            // Refresh once per request so script edits made outside Unity, in Assets/ or local packages, are compiled first.
+            if (!_noCompileBlockCmds.Contains(cmd) && _refreshedUid != uid)
             {
                 _state        = State.AwaitRefresh;
-                _refreshNeeded = false;
-                Notify("refresh_started", new JsonObject());
+                _refreshedUid = uid;
                 AssetDatabase.Refresh();
                 return; // request file stays on disk; ReadNext replays after refresh
             }
@@ -652,39 +613,6 @@ namespace LLMDevTools
         {
             public Func<object>                 Work;
             public TaskCompletionSource<object> Result;
-        }
-
-        // ── Asset watcher ─────────────────────────────────────────────────────
-
-        private static void SetupAssetWatcher()
-        {
-            try
-            {
-                if (!Directory.Exists("Assets")) return;
-                _assetWatcher = new FileSystemWatcher("Assets")
-                {
-                    IncludeSubdirectories = true,
-                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime,
-                    EnableRaisingEvents = true,
-                };
-                _assetWatcher.Changed += (_, e) => HandleAssetChange(e.Name);
-                _assetWatcher.Created += (_, e) => HandleAssetChange(e.Name);
-                _assetWatcher.Deleted += (_, e) => HandleAssetChange(e.Name);
-                _assetWatcher.Renamed += (_, e) => HandleAssetChange(e.Name ?? e.OldName);
-            }
-            catch { }
-        }
-
-        private static void HandleAssetChange(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return;
-            if (name.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)) return;
-            _refreshNeeded = true;
-            if (IsScriptAsset(Path.GetExtension(name).ToLowerInvariant()))
-            {
-                _scriptsDirty    = true;
-                _lastScriptWrite = EditorApplication.timeSinceStartup;
-            }
         }
 
         internal static bool IsScriptAsset(string ext) =>

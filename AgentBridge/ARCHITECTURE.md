@@ -57,11 +57,12 @@ It instantiates each class and registers it in the `_handlers` dictionary.
 No attribute or manual wiring is needed.
 The next domain reload re-discovers any new command class automatically.
 
-## Warning injection
+## Fresh code before commands
 
-After each response, `AgentBridge.InjectWarnings()` may add a `_warning` field.
-It adds this warning if scripts changed since the last compile, or if assets changed since the last `refresh`.
-A fixed set of commands (such as `compile` and `refresh`) never receive these warnings.
+Most commands call `AssetDatabase.Refresh()` once before they run, and wait for any compile it starts.
+This picks up script edits made outside Unity, in `Assets/` or in local packages.
+A refresh with no changes takes tens of milliseconds.
+A fixed set of commands (such as `compile`, `status` and `test_status`) skip it.
 
 ## Session heartbeat
 
