@@ -14,6 +14,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -33,6 +34,7 @@ func main() {
 	}
 	var argsJSON string
 	var cmd string
+	var yes bool
 	extra := map[string]any{}
 
 	i := 1
@@ -73,6 +75,8 @@ func main() {
 				die("--args requires a value")
 			}
 			argsJSON = os.Args[i]
+		case "--yes", "-y":
+			yes = true
 		default:
 			if strings.HasPrefix(a, "-") {
 				die("unknown flag: " + a)
@@ -91,6 +95,7 @@ func main() {
 	if cmd == "" {
 		fmt.Fprintln(os.Stderr, "Usage: agent [--project <path>] [--timeout <s>] <cmd> [key=value ...]")
 		fmt.Fprintln(os.Stderr, "       agent [--project <path>] serve")
+		fmt.Fprintln(os.Stderr, "       agent update [--yes]")
 		os.Exit(1)
 	}
 
@@ -102,6 +107,11 @@ func main() {
 
 	if cmd == "serve" {
 		runServe(cfg)
+		return
+	}
+
+	if cmd == "update" {
+		runUpdateCLI(yes)
 		return
 	}
 
@@ -138,4 +148,24 @@ func main() {
 func die(msg string) {
 	fmt.Fprintln(os.Stderr, "agent: "+msg)
 	os.Exit(1)
+}
+
+func runUpdateCLI(yes bool) {
+	reader := bufio.NewReader(os.Stdin)
+	confirm := func(question string) bool {
+		fmt.Println(question)
+		if yes {
+			return true
+		}
+		fmt.Print("Continue? [y/N] ")
+		answer, _ := reader.ReadString('\n')
+		answer = strings.ToLower(strings.TrimSpace(answer))
+		return answer == "y" || answer == "yes"
+	}
+	msg, err := runUpdate(confirm)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "update: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Println(msg)
 }

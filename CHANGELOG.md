@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-17
+
+### Added
+
+- `dffrnt-agent update`: stops every running `dffrnt-agent serve` process and reinstalls the newest GitHub release in place. Checks GitHub at most once a day, confirms before stopping anything, and on Windows swaps the binary through a short-lived background helper since the running `.exe` cannot replace itself. Released binaries now carry a real version, embedded at build time, and the MCP server mentions a newer release once a day through the `help` tool without ever updating itself.
+
 ### Fixed
 
 - `run_editor_tests` and `run_playmode_tests` now compile changed scripts before the run starts, so tests no longer run against old code.

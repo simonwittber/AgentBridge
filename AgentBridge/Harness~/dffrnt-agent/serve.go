@@ -108,7 +108,7 @@ var staticCmds = []any{
 
 func runServe(cfg Config) {
 	state := &serveState{cfg: cfg, rawCmds: staticCmds}
-	s := server.NewMCPServer("unity-agentbridge", "0.1.0",
+	s := server.NewMCPServer("unity-agentbridge", version,
 		server.WithToolCapabilities(true),
 		server.WithInstructions(`If no Unity project is connected, call list_projects to discover running projects, then set_project to connect to one.
 
@@ -165,6 +165,11 @@ For one-off code execution, use execute_script directly.`),
 			payload := map[string]any{"list_commands": cmds}
 			if len(cmds) <= len(staticCmds) {
 				payload["_warning"] = "Unity commands not loaded. Call set_project with the path to your Unity project root, then Unity commands will appear here."
+			}
+			if tag := announceUpdate(); tag != "" {
+				payload["_update_available"] = fmt.Sprintf(
+					"dffrnt-agent %s is available (installed %s). Tell the user, and suggest they run `dffrnt-agent update` in a terminal. "+
+						"Do not run it yourself, because it stops this session's Unity tools.", tag, version)
 			}
 			return toolResultJSON(payload), nil
 		}

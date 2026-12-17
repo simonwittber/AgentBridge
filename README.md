@@ -89,6 +89,16 @@ Expected output:
 }
 ```
 
+### Updating
+
+```bash
+dffrnt-agent update
+```
+
+Checks GitHub for a newer release, stops every running `dffrnt-agent serve` process (across all Unity projects and Claude Code sessions), and replaces this binary with the latest one. Pass `--yes` to skip the confirmation prompt. On Windows, the swap happens in a short-lived background helper because the running `.exe` cannot replace itself; its output goes to `update.log` next to the project registry.
+
+The MCP server checks once a day and mentions a newer release in the `help` tool's response, but it never updates itself: restarting the running server would drop the session's Unity tools.
+
 ---
 
 ## Built-in commands
@@ -103,6 +113,7 @@ Expected output:
 | `list_commands` | List all available commands and their arguments |
 | `help` | Full description and argument details for a named command |
 | `focus` | Bring the Unity Editor window to the foreground |
+| `update` | CLI only: stop running `dffrnt-agent serve` processes and reinstall the newest release from GitHub. Run it yourself in a terminal; do not call it as an MCP tool, because it stops this session's Unity tools. |
 
 ### Scene
 

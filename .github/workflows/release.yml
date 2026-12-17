@@ -37,10 +37,11 @@ jobs:
       - name: Build binaries
         run: |
           cd "AgentBridge/Harness~/dffrnt-agent"
-          GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dffrnt-agent-windows-amd64.exe .
-          GOOS=linux   GOARCH=amd64 go build -ldflags="-s -w" -o dffrnt-agent-linux-amd64 .
-          GOOS=darwin  GOARCH=amd64 go build -ldflags="-s -w" -o dffrnt-agent-darwin-amd64 .
-          GOOS=darwin  GOARCH=arm64 go build -ldflags="-s -w" -o dffrnt-agent-darwin-arm64 .
+          LDFLAGS="-s -w -X main.version=${GITHUB_REF_NAME}"
+          GOOS=windows GOARCH=amd64 go build -ldflags="$LDFLAGS" -o dffrnt-agent-windows-amd64.exe .
+          GOOS=linux   GOARCH=amd64 go build -ldflags="$LDFLAGS" -o dffrnt-agent-linux-amd64 .
+          GOOS=darwin  GOARCH=amd64 go build -ldflags="$LDFLAGS" -o dffrnt-agent-darwin-amd64 .
+          GOOS=darwin  GOARCH=arm64 go build -ldflags="$LDFLAGS" -o dffrnt-agent-darwin-arm64 .
 
       - name: Extract release notes from CHANGELOG
         id: notes
